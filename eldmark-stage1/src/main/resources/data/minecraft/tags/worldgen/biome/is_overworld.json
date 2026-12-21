@@ -1,0 +1,20 @@
+{
+  "replace": false,
+  "values": [
+    "eldmark:quiet_hills",
+    "eldmark:blossom_slopes",
+    "eldmark:meadows",
+    "eldmark:elder_forest",
+    "eldmark:pine_highlands",
+    "eldmark:white_plateau",
+    "eldmark:golden_vale",
+    "eldmark:stone_crags",
+    "eldmark:snow_peaks",
+    "eldmark:river_vale",
+    "eldmark:mirror_lake",
+    "eldmark:ancient_moor",
+    "eldmark:hidden_valley",
+    "eldmark:shore",
+    "eldmark:ocean"
+  ]
+}

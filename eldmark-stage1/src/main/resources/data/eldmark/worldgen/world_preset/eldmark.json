@@ -1,0 +1,217 @@
+{
+  "dimensions": {
+    "minecraft:overworld": {
+      "type": "minecraft:overworld",
+      "generator": {
+        "type": "minecraft:noise",
+        "settings": "eldmark:eldmark",
+        "biome_source": {
+          "type": "minecraft:multi_noise",
+          "biomes": [
+            {
+              "biome": "eldmark:quiet_hills",
+              "parameters": {
+                "humidity": 0,
+                "continentalness": 0,
+                "erosion": 0,
+                "weirdness": 0,
+                "depth": 0,
+                "offset": 0,
+                "temperature": -0.9
+              }
+            },
+            {
+              "biome": "eldmark:blossom_slopes",
+              "parameters": {
+                "humidity": 0,
+                "continentalness": 0,
+                "erosion": 0,
+                "weirdness": 0,
+                "depth": 0,
+                "offset": 0,
+                "temperature": -0.78
+              }
+            },
+            {
+              "biome": "eldmark:meadows",
+              "parameters": {
+                "humidity": 0,
+                "continentalness": 0,
+                "erosion": 0,
+                "weirdness": 0,
+                "depth": 0,
+                "offset": 0,
+                "temperature": -0.66
+              }
+            },
+            {
+              "biome": "eldmark:elder_forest",
+              "parameters": {
+                "humidity": 0,
+                "continentalness": 0,
+                "erosion": 0,
+                "weirdness": 0,
+                "depth": 0,
+                "offset": 0,
+                "temperature": -0.54
+              }
+            },
+            {
+              "biome": "eldmark:pine_highlands",
+              "parameters": {
+                "humidity": 0,
+                "continentalness": 0,
+                "erosion": 0,
+                "weirdness": 0,
+                "depth": 0,
+                "offset": 0,
+                "temperature": -0.42
+              }
+            },
+            {
+              "biome": "eldmark:white_plateau",
+              "parameters": {
+                "humidity": 0,
+                "continentalness": 0,
+                "erosion": 0,
+                "weirdness": 0,
+                "depth": 0,
+                "offset": 0,
+                "temperature": -0.3
+              }
+            },
+            {
+              "biome": "eldmark:golden_vale",
+              "parameters": {
+                "humidity": 0,
+                "continentalness": 0,
+                "erosion": 0,
+                "weirdness": 0,
+                "depth": 0,
+                "offset": 0,
+                "temperature": -0.18
+              }
+            },
+            {
+              "biome": "eldmark:stone_crags",
+              "parameters": {
+                "humidity": 0,
+                "continentalness": 0,
+                "erosion": 0,
+                "weirdness": 0,
+                "depth": 0,
+                "offset": 0,
+                "temperature": -0.06
+              }
+            },
+            {
+              "biome": "eldmark:snow_peaks",
+              "parameters": {
+                "humidity": 0,
+                "continentalness": 0,
+                "erosion": 0,
+                "weirdness": 0,
+                "depth": 0,
+                "offset": 0,
+                "temperature": 0.06
+              }
+            },
+            {
+              "biome": "eldmark:river_vale",
+              "parameters": {
+                "humidity": 0,
+                "continentalness": 0,
+                "erosion": 0,
+                "weirdness": 0,
+                "depth": 0,
+                "offset": 0,
+                "temperature": 0.18
+              }
+            },
+            {
+              "biome": "eldmark:mirror_lake",
+              "parameters": {
+                "humidity": 0,
+                "continentalness": 0,
+                "erosion": 0,
+                "weirdness": 0,
+                "depth": 0,
+                "offset": 0,
+                "temperature": 0.3
+              }
+            },
+            {
+              "biome": "eldmark:ancient_moor",
+              "parameters": {
+                "humidity": 0,
+                "continentalness": 0,
+                "erosion": 0,
+                "weirdness": 0,
+                "depth": 0,
+                "offset": 0,
+                "temperature": 0.42
+              }
+            },
+            {
+              "biome": "eldmark:hidden_valley",
+              "parameters": {
+                "humidity": 0,
+                "continentalness": 0,
+                "erosion": 0,
+                "weirdness": 0,
+                "depth": 0,
+                "offset": 0,
+                "temperature": 0.54
+              }
+            },
+            {
+              "biome": "eldmark:shore",
+              "parameters": {
+                "humidity": 0,
+                "continentalness": 0,
+                "erosion": 0,
+                "weirdness": 0,
+                "depth": 0,
+                "offset": 0,
+                "temperature": 0.66
+              }
+            },
+            {
+              "biome": "eldmark:ocean",
+              "parameters": {
+                "humidity": 0,
+                "continentalness": 0,
+                "erosion": 0,
+                "weirdness": 0,
+                "depth": 0,
+                "offset": 0,
+                "temperature": 0.78
+              }
+            }
+          ]
+        }
+      }
+    },
+    "minecraft:the_nether": {
+      "type": "minecraft:the_nether",
+      "generator": {
+        "type": "minecraft:noise",
+        "settings": "minecraft:nether",
+        "biome_source": {
+          "type": "minecraft:multi_noise",
+          "preset": "minecraft:nether"
+        }
+      }
+    },
+    "minecraft:the_end": {
+      "type": "minecraft:the_end",
+      "generator": {
+        "type": "minecraft:noise",
+        "settings": "minecraft:end",
+        "biome_source": {
+          "type": "minecraft:the_end"
+        }
+      }
+    }
+  }
+}
