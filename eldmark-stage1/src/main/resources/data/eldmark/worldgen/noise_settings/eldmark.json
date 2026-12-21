@@ -109,7 +109,7 @@
               "if_true": {
                 "type": "minecraft:stone_depth",
                 "offset": 0,
-                "surface": "floor",
+                "surface_type": "floor",
                 "add_surface_depth": false,
                 "secondary_depth_range": 0
               },
@@ -220,7 +220,7 @@
               "if_true": {
                 "type": "minecraft:stone_depth",
                 "offset": 0,
-                "surface": "floor",
+                "surface_type": "floor",
                 "add_surface_depth": true,
                 "secondary_depth_range": 0
               },

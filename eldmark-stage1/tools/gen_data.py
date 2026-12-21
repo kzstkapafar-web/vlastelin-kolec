@@ -83,7 +83,7 @@ def seq(*rules):
     return {"type": "minecraft:sequence", "sequence": list(rules)}
 
 def depth(offset, add_surface):
-    return {"type": "minecraft:stone_depth", "offset": offset, "surface": "floor",
+    return {"type": "minecraft:stone_depth", "offset": offset, "surface_type": "floor",
             "add_surface_depth": add_surface, "secondary_depth_range": 0}
 
 def above(y):
@@ -143,7 +143,7 @@ put("data/minecraft/tags/worldgen/biome/is_overworld.json",
     {"replace": False, "values": ["eldmark:" + b[0] for b in BIOMES]})
 put("assets/eldmark/lang/en_us.json", lang_en)
 put("assets/eldmark/lang/ru_ru.json", lang_ru)
-put("pack.mcmeta", {"pack": {"description": "Eldmark", "pack_format": 75}})
+put("pack.mcmeta", {"pack": {"description": "Eldmark", "min_format": 75, "max_format": 94}})
 put("META-INF/mods.toml", '''modLoader="javafml"
 loaderVersion="[61,)"
 license="All Rights Reserved"
