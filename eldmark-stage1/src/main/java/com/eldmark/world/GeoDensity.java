@@ -20,7 +20,8 @@ public record GeoDensity(String channel, DensityFunction.NoiseHolder noise) impl
     public double compute(FunctionContext context) {
         var column = WorldGeography.column(context.blockX(), context.blockZ());
         return switch (channel) {
-            case "terrain" -> Math.max(-1, Math.min(1, (column.ground() + 0.5 - context.blockY()) / 8.0));
+            case "terrain" -> Math.max(-1, Math.min(1, WorldGeography.world().geo()
+                    .density(column, context.blockX(), context.blockY(), context.blockZ()) / 8.0));
             case "surface" -> column.ground();
             default -> -0.9 + column.region().ordinal() * 0.12;
         };

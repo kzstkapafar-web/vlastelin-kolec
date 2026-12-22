@@ -32,7 +32,7 @@ BIOMES = [
 # Identical underground steps in every biome, so feature order can never form a cycle.
 UNDERGROUND = [
     ["eldmark:finish"],
-    ["minecraft:lake_lava_underground"],
+    [],
     ["minecraft:amethyst_geode"],
     ["minecraft:monster_room", "minecraft:monster_room_deep"],
     [], [],
@@ -53,8 +53,7 @@ for i, (bid, ru, temp, down, grass, foliage, water, sky, fog) in enumerate(BIOME
         "temperature": temp, "downfall": down, "has_precipitation": True,
         "attributes": {"minecraft:visual/sky_color": sky, "minecraft:visual/fog_color": fog},
         "effects": {"water_color": water, "grass_color": grass, "foliage_color": foliage},
-        "carvers": [] if bid in ("river_vale", "mirror_lake", "ocean", "shore", "white_plateau")
-                   else ["minecraft:cave", "minecraft:cave_extra_underground", "minecraft:canyon"],
+        "carvers": ["minecraft:cave_extra_underground"],
         "features": UNDERGROUND,
         "spawn_costs": {},
         "spawners": {k: [] for k in ("ambient", "axolotls", "creature", "misc", "monster",
@@ -94,20 +93,9 @@ def gradient(name, low, high):
     return {"type": "minecraft:vertical_gradient", "random_name": "minecraft:" + name,
             "true_at_and_below": low, "false_at_and_above": high}
 
+# the painter (Landscape) dresses the surface; the rules only lay bedrock and deepslate
 surface = seq(
     when(gradient("bedrock_floor", {"above_bottom": 0}, {"above_bottom": 5}), block("bedrock")),
-    when({"type": "minecraft:above_preliminary_surface"}, seq(
-        when(depth(0, False), seq(
-            when({"type": "minecraft:biome", "biome_is": ["eldmark:snow_peaks"]}, block("snow_block")),
-            when(above(215), block("snow_block")),
-            when({"type": "minecraft:biome", "biome_is": ["eldmark:stone_crags"]}, block("stone")),
-            when({"type": "minecraft:biome", "biome_is": ["eldmark:shore", "eldmark:ocean"]}, block("sand")),
-            when({"type": "minecraft:biome", "biome_is": ["eldmark:ancient_moor"]},
-                 when({"type": "minecraft:noise_threshold", "noise": "minecraft:surface",
-                       "min_threshold": 0.12, "max_threshold": 10}, block("coarse_dirt"))),
-            block("grass_block", snowy="false"))),
-        when(depth(0, True), when({"type": "minecraft:not", "invert": {
-            "type": "minecraft:biome", "biome_is": ["eldmark:stone_crags", "eldmark:snow_peaks"]}}, block("dirt"))))),
     when(gradient("deepslate", {"absolute": 0}, {"absolute": 8}), block("deepslate", axis="y")),
 )
 
@@ -150,9 +138,9 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="eldmark"
-version="0.1.0"
+version="0.2.0"
 displayName="Eldmark"
-description="Fantasy world: geography and biomes (stage 1)."
+description="Fantasy world: eroded terrain, rivers, forests."
 
 [[dependencies.eldmark]]
     modId="forge"

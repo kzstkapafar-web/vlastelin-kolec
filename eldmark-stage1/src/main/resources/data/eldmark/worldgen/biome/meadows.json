@@ -12,17 +12,13 @@
     "foliage_color": "#73942f"
   },
   "carvers": [
-    "minecraft:cave",
-    "minecraft:cave_extra_underground",
-    "minecraft:canyon"
+    "minecraft:cave_extra_underground"
   ],
   "features": [
     [
       "eldmark:finish"
     ],
-    [
-      "minecraft:lake_lava_underground"
-    ],
+    [],
     [
       "minecraft:amethyst_geode"
     ],

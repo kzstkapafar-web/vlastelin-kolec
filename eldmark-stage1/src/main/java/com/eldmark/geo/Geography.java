@@ -1,6 +1,6 @@
 package com.eldmark.geo;
 
-/** Pure geography of Eldmark (no Minecraft imports). North is -Z, spawn is (0,0). */
+/** Pure geography of Eldmark (no Minecraft imports). North is -Z, the start is (0,0). */
 public final class Geography {
     public static final int SEA = 63;
     public static final int DRY = -1000;
@@ -12,241 +12,213 @@ public final class Geography {
         HIDDEN_VALLEY, SHORE, OCEAN
     }
 
-    public record Column(int ground, int water, Region region) {}
+    /**
+     * ground: nominal top solid Y; water: water surface or DRY; rough: 3D rock relief amplitude;
+     * slope: height change per block; wet: 0..1.
+     */
+    public record Column(int ground, int water, Region region, float rough, float slope, float wet) {}
 
-    /** River reaches: x1,z1,x2,z2, water level, half width. A lower level after a higher one is a waterfall. */
-    private static final double[][] REACHES = {
-        // tarn outlet on the white plateau, ending at the lip of the great fall
-        {20, -850, 40, -724, 146, 7},
-        // plunge pool and the descent towards the bridge
-        {40, -724, 45, -690, 88, 16},
-        {45, -690, -20, -520, 82, 8},
-        {-20, -520, 10, -360, 76, 8},
-        {10, -360, 70, -200, 72, 9},
-        {70, -200, 66, -130, 69, 9},
-        {66, -130, 62, -70, 66, 10},
-        {62, -70, 80, 120, 64, 11},
-        {80, 120, 30, 420, 63, 12},
-        {30, 420, 0, 720, 63, 14},
-        {0, 1150, -60, 1600, 63, 15},
-        {-60, 1600, 100, 2300, 63, 18},
-        // western tributary from the elder forest
-        {-700, -250, -420, -120, 70, 5},
-        {-420, -120, -240, 120, 66, 5},
-        {-240, 120, 30, 420, 63, 6},
-    };
+    private record Raw(double h, int water, double wet, boolean bank) {}
 
-    /** Lakes: cx, cz, rx, rz, level, depth. */
-    private static final double[][] LAKES = {
-        {0, 920, 270, 210, 63, 18},
-        {15, -880, 55, 45, 146, 7},
-        {-1400, 300, 110, 90, 82, 10},
-    };
-
+    private final Noise n;
+    private final Terrain terrain;
     private final long seed;
+    private volatile Realm realm;
 
-    public Geography(long seed) { this.seed = seed; }
-
-    // ---------------------------------------------------------------- noise
-    private double lattice(int x, int z, int salt) {
-        long h = seed + salt * 0x9E3779B97F4A7C15L + x * 0x632BE59BD9B4E019L + z * 0x85157AF5D2F35BC3L;
-        h = (h ^ (h >>> 30)) * 0xBF58476D1CE4E5B9L;
-        h = (h ^ (h >>> 27)) * 0x94D049BB133111EBL;
-        return ((h ^ (h >>> 31)) >>> 11) * 0x1.0p-53 * 2 - 1;
+    public Geography(long seed) {
+        this.seed = seed;
+        this.n = new Noise(seed);
+        this.terrain = new Terrain(n);
     }
 
-    private double noise(double x, double z, int salt) {
-        int ix = (int) Math.floor(x), iz = (int) Math.floor(z);
-        double fx = x - ix, fz = z - iz;
-        double u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
-        double a = lerp(lattice(ix, iz, salt), lattice(ix + 1, iz, salt), u);
-        double b = lerp(lattice(ix, iz + 1, salt), lattice(ix + 1, iz + 1, salt), u);
-        return lerp(a, b, v);
+    public Noise noise() { return n; }
+
+    private synchronized Realm realm() {
+        if (realm == null) realm = new Realm(terrain, seed);
+        return realm;
     }
 
-    private double fbm(double x, double z, double scale, int octaves, int salt) {
-        double sum = 0, amp = 1, norm = 0, f = 1 / scale;
-        for (int i = 0; i < octaves; i++) {
-            sum += amp * noise(x * f, z * f, salt + i * 31);
-            norm += amp; amp *= 0.5; f *= 2.03;
+    // ---------------------------------------------------------------- raw height and water
+    private static final int SLOTS = 1 << 15;
+    private record Entry(int x, int z, Raw raw) {}
+    private final ThreadLocal<Entry[]> cache = ThreadLocal.withInitial(() -> new Entry[SLOTS]);
+
+    private Raw raw(int x, int z) {
+        Entry[] c = cache.get();
+        int slot = ((x & 255) << 7) ^ (z & 127) ^ ((z & 128) << 7);
+        Entry e = c[slot & (SLOTS - 1)];
+        if (e == null || e.x != x || e.z != z) {
+            e = new Entry(x, z, compute(x, z));
+            c[slot & (SLOTS - 1)] = e;
         }
-        return sum / norm;
+        return e.raw;
     }
 
-    private double ridged(double x, double z, double scale, int salt) {
-        double sum = 0, amp = 1, norm = 0, f = 1 / scale;
-        for (int i = 0; i < 4; i++) {
-            double r = 1 - Math.abs(noise(x * f, z * f, salt + i * 17));
-            sum += amp * r * r;
-            norm += amp; amp *= 0.5; f *= 2.1;
-        }
-        return sum / norm;
+    private double base(double x, double z) {
+        Realm r = realm != null ? realm : realm();
+        double edge = Math.max(Math.abs(x), Math.abs(z));
+        if (edge >= 2950) return terrain.wild(x, z);
+        double h = Realm.cubic(r.height, Realm.N, (x + Realm.HALF) / Realm.CELL - 0.5, (z + Realm.HALF) / Realm.CELL - 0.5);
+        return edge > 2650 ? Noise.lerp(h, terrain.wild(x, z), Noise.smooth(2650, 2950, edge)) : h;
     }
 
-    private static double lerp(double a, double b, double t) { return a + (b - a) * t; }
-
-    private static double smooth(double edge0, double edge1, double x) {
-        double t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-        return t * t * (3 - 2 * t);
-    }
-
-    // ---------------------------------------------------------------- columns
-    public Column column(int x, int z) {
-        // warped coordinates keep every landmark from looking like a circle
-        double wx = x + fbm(x, z, 210, 3, 1) * 70, wz = z + fbm(x, z, 210, 3, 2) * 70;
-        double dist = Math.hypot(x, z);
-        double detail = fbm(x, z, 55, 3, 3);
-
-        // --- base land: rolling hills inside the realm, continents and seas far away
-        double hills = smooth(-0.05, 0.45, fbm(wx, wz, 620, 3, 18));
-        double h = 76 + fbm(wx, wz, 380, 4, 4) * 20 + detail * 3
-                + hills * (ridged(wx, wz, 230, 19) - 0.35) * 55;
-        double far = smooth(2200, 3400, dist);
-        if (far > 0) {
-            double cont = fbm(wx, wz, 1700, 4, 5);
-            double wild = cont > -0.08
-                    ? 68 + smooth(-0.08, 0.3, cont) * 30 + fbm(wx, wz, 300, 4, 6) * 18
-                      + smooth(0.05, 0.4, fbm(wx, wz, 900, 3, 7)) * ridged(wx, wz, 320, 8) * 130
-                    : 60 - smooth(0.08, 0.4, -cont) * 30 + detail * 3;
-            h = lerp(h, wild, far);
-        }
-        Region region = Region.MEADOWS;
-
-        // --- western elder forest and eastern ancient moor, with ragged natural borders
-        double ex = wx + fbm(x, z, 430, 4, 20) * 330, ez = wz + fbm(x, z, 430, 4, 21) * 330;
-        double forest = smooth(-260, -620, ex) * smooth(-1000, -760, ez) * (1 - smooth(600, 900, ez));
-        if (forest > 0) h += forest * (7 + fbm(wx, wz, 160, 3, 22) * 17);
-        if (forest > 0.3) region = Region.ELDER_FOREST;
-        double moor = smooth(350, 640, ex) * smooth(-420, -180, ez) * (1 - smooth(800, 1100, ez));
-        if (moor > 0) {
-            double tor = smooth(0.35, 0.65, noise(wx / 120, wz / 120, 23));
-            h = lerp(h, 74 + fbm(wx, wz, 190, 3, 24) * 9 + tor * 18, moor);
-        }
-        if (moor > 0.4) region = Region.ANCIENT_MOOR;
-
-        // --- quiet hills around spawn, blossom hill to the west of the start
-        double home = Math.hypot(wx, wz);
-        if (home < 260) { region = Region.QUIET_HILLS; h = lerp(74 + fbm(x, z, 90, 3, 9) * 9, h, smooth(120, 260, home)); }
-        double blossom = Math.hypot(wx + 105, wz + 10);
-        if (blossom < 150) {
-            h += (1 - smooth(20, 150, blossom)) * 24;
-            if (blossom < 110) region = Region.BLOSSOM_SLOPES;
-        }
-
-        // --- pine foothills and the great northern range with two passes
-        double nz = wz + fbm(x, z, 520, 3, 28) * 230;
-        double north = smooth(-950, -1350, nz) * (1 - smooth(-2100, -2600, nz));
-        if (nz < -780 && north < 0.35) region = Region.PINE_HIGHLANDS;
-        if (nz < -780) h += smooth(-780, -1200, nz) * 18 * (1 - far);
-        if (north > 0) {
-            double pass = Math.min(smooth(60, 260, Math.abs(wx - 420)), smooth(60, 240, Math.abs(wx + 1750)));
-            double mx = wx + fbm(x, z, 340, 3, 25) * 170, mz = wz + fbm(x, z, 340, 3, 26) * 170;
-            double massif = smooth(-0.35, 0.35, fbm(mx, mz, 520, 3, 27));
-            double range = 92 + massif * 55 + Math.pow(ridged(mx, mz, 300, 10), 1.6) * (55 + massif * 85);
-            h = lerp(h, range, north * (0.25 + 0.75 * pass) * (1 - 0.6 * smooth(1900, 2800, Math.abs(wx))));
-            if (north >= 0.35) region = h > 185 ? Region.SNOW_PEAKS : h > 130 ? Region.STONE_CRAGS : Region.PINE_HIGHLANDS;
-        }
-
-        // --- the lone snow peak seen from spawn
-        double peak = Math.hypot(wx + 650, wz + 1250);
-        if (peak < 600) {
-            double cone = 80 + Math.pow(1 - peak / 600, 1.45) * 215 + (ridged(wx, wz, 130, 11) - 0.55) * 45 * (1 - peak / 600);
-            if (cone > h) {
-                h = cone;
-                region = h > 180 ? Region.SNOW_PEAKS : h > 125 ? Region.STONE_CRAGS : Region.PINE_HIGHLANDS;
-            }
-        }
-
-        // --- white plateau of the future city: sheer cliffs, flat top
-        double pdx = (x + fbm(x, z, 70, 3, 12) * 28 - 20) / 250.0, pdz = (z + fbm(x, z, 70, 3, 13) * 28 + 950) / 230.0;
-        double plate = Math.hypot(pdx, pdz);
-        if (plate < 1.25) {
-            double top = 148 + detail * 1.5;
-            h = lerp(top, h, smooth(1.0, 1.07, plate) * 0.8 + smooth(1.07, 1.25, plate) * 0.2);
-            if (plate < 1.04) region = Region.WHITE_PLATEAU;
-        }
-
-        // --- golden vale: a ring of soft land around a great rock mound for the world tree
-        double gold = Math.hypot(wx - 800, wz + 700);
-        if (gold < 330) {
-            h = lerp(82 + detail * 4, h, smooth(220, 330, gold));
-            double mound = 1 - smooth(55, 125, gold);
-            h = lerp(h, 162 + detail * 6, mound * mound * (3 - 2 * mound));
-            region = Region.GOLDEN_VALE;
-        }
-
-        // --- hidden valley: a flat green bowl sealed by a ring of mountains
-        double hid = Math.hypot(wx + 1400, wz - 300);
-        if (hid < 420) {
-            double ring = smooth(150, 250, hid) * (1 - smooth(270, 420, hid));
-            h = lerp(h, 150 + ridged(wx, wz, 150, 14) * 55, ring);
-            if (hid < 250) h = lerp(86 + detail * 3, h, smooth(150, 250, hid));
-            if (hid < 190) region = Region.HIDDEN_VALLEY;
-            else if (ring > 0.4) region = Region.STONE_CRAGS;
-        }
-
+    private Raw compute(int x, int z) {
+        Realm r = realm != null ? realm : realm();
+        double h = base(x, z) + n.fbm(x, z, 13, 2, 61) * 0.9;
         int water = DRY;
+        double wet = 0.25 + n.fbm(x, z, 240, 3, 62) * 0.3;
+        boolean bank = false;
+        if (Math.max(Math.abs(x), Math.abs(z)) < 2900) {
+            // meander: bend the lookup, not the drainage
+            double qx = x + n.fbm(x, z, 46, 2, 63) * 7, qz = z + n.fbm(x, z, 46, 2, 64) * 7;
+            int ci = (int) ((x + Realm.HALF) / (double) Realm.CELL), cj = (int) ((z + Realm.HALF) / (double) Realm.CELL);
+            int cell = cj * Realm.N + ci;
+            wet = Math.max(wet, r.wet[cell] * 0.9);
 
-        // --- lakes
-        double lakeRim = DRY;
-        for (double[] l : LAKES) {
-            double q = Math.hypot((wx - l[0]) / l[2], (wz - l[1]) / l[3]);
-            if (q < 1) {
-                h = Math.min(h, l[4] - 1 - l[5] * (1 - q * q));
-                water = (int) l[4];
-                region = Region.MIRROR_LAKE;
-            } else if (q < 1.6) {
-                double shore = l[4] + 1 + (q - 1) * 6;
-                h = lerp(shore, h, smooth(1.12, 1.6, q));
-                lakeRim = Math.max(lakeRim, l[4]);
-            }
-        }
+            // lakes, sampled with a wobble so shores are not blocky
+            double lx = (qx + Realm.HALF) / Realm.CELL - 0.5, lz = (qz + Realm.HALF) / Realm.CELL - 0.5;
+            int li = (int) Math.floor(lx), lj = (int) Math.floor(lz);
+            float lakeLevel = Realm.NONE;
+            for (int b = 0; b < 2; b++) for (int a = 0; a < 2; a++) lakeLevel = Math.max(lakeLevel, r.lake[(lj + b) * Realm.N + li + a]);
 
-        // --- rivers: channel, containing bank, then a valley that widens into the land
-        double rx = x + fbm(x, z, 60, 2, 15) * 9, rz = z + fbm(x, z, 60, 2, 16) * 9;
-        int channel = DRY;
-        double channelDepth = 0, bank = DRY, valley = 1e9, valleyFloor = 0;
-        for (double[] r : REACHES) {
-            double ax = r[0], az = r[1], bx = r[2] - ax, bz = r[3] - az;
-            double t = Math.max(0, Math.min(1, ((rx - ax) * bx + (rz - az) * bz) / (bx * bx + bz * bz)));
-            double d = Math.hypot(rx - ax - bx * t, rz - az - bz * t);
-            int level = (int) r[4];
-            double w = r[5];
-            if (d < w) {
-                if (channel == DRY || level < channel) {
-                    channel = level;
-                    channelDepth = 1.5 + 3.5 * (1 - (d / w) * (d / w));
+            double[] found = null;
+            int[] list = r.near[cell];
+            if (list != null) {
+                for (int c : list) {
+                    int o = r.next[c];
+                    double ax = r.rx[c], az = r.rz[c], bx = r.rx[o] - ax, bz = r.rz[o] - az;
+                    double len = bx * bx + bz * bz;
+                    double t = len < 1e-6 ? 0 : Math.max(0, Math.min(1, ((qx - ax) * bx + (qz - az) * bz) / len));
+                    double d = Math.hypot(qx - ax - bx * t, qz - az - bz * t);
+                    double wb = r.width[o] > 0 ? r.width[o] : r.width[c];
+                    double w = Noise.lerp(r.width[c], wb, t) * (1 + 0.28 * n.at(x * 0.045, z * 0.045, 65));
+                    double edge = d - w;
+                    if (found == null || edge < found[0]) {
+                        double la = r.level[c], lb = r.level[o];
+                        // a big drop stays a sheer fall, a small one becomes a run of rapids
+                        double lv = la - lb > 9 ? (t < 0.5 ? la : lb) : Noise.lerp(la, lb, t);
+                        found = new double[]{edge, lv, w, d};
+                    }
                 }
-            } else {
-                if (d < w + 5) bank = Math.max(bank, level);
-                if (d - w < valley) { valley = d - w; valleyFloor = level + 1; }
+            }
+            if (found != null) {
+                double edge = found[0], w = found[2];
+                int lv = (int) Math.floor(found[1]);
+                if (edge < 0) {
+                    double k = found[3] / w;
+                    h = Math.min(h, lv - 1 - (1 + w * 0.34) * (1 - k * k));
+                    water = lv;
+                    bank = true;
+                } else if (edge < 26) {
+                    // a shelving bank that rises into the valley side
+                    double shore = lv + 0.4 + edge * 0.34 + n.fbm(x, z, 17, 2, 66) * 1.6 * Math.min(1, edge / 5);
+                    double k = Noise.smooth(3, 26, edge);
+                    if (h > shore) h = Noise.lerp(shore, h, k * k);
+                    else if (edge < 5) h = Math.max(h, lv + 0.6);
+                    if (edge < 7) bank = true;
+                }
+            }
+            if (lakeLevel > Realm.NONE && h < lakeLevel - 0.2) {
+                water = Math.max(water, (int) lakeLevel);
+                bank = true;
             }
         }
-        if (channel != DRY) {
-            h = channel - channelDepth;
-            water = channel;
-            if (region != Region.MIRROR_LAKE && region != Region.WHITE_PLATEAU) region = Region.RIVER_VALE;
-        } else if (water == DRY) {
-            if (valley < 70) {
-                double slope = valleyFloor + Math.max(0, valley - 5) * 0.28 + detail * 2 * smooth(2, 12, valley);
-                // high plateaus keep a narrow gorge, soft land gets a broad vale
-                double k = smooth(8, valleyFloor > 100 ? 26 : 70, valley);
-                h = lerp(Math.min(h, slope), h, k);
-                h = Math.max(h, lerp(valleyFloor, h, smooth(0, 9, valley)));
+        // the great fall of the white crag: tarn, lip, sheer drop into a plunge pool, outflow to the valley
+        if (Math.abs(x - 35) < 110 && z > -930 && z < -590) {
+            double fx = x + n.at(z / 23.0, x / 61.0, 67) * 4, lip = -752 + n.at(x / 9.0, 0.5, 68) * 3;
+            double tarn = Math.hypot((fx - 30) / 36.0, (z + 868) / 27.0);
+            double stream = segment(fx, z, 30, -860, 40, lip) - 5;
+            double pool = Math.hypot(fx - 40, (z + 718) * 0.9) - 25 - n.at(x / 11.0, z / 11.0, 69) * 4;
+            double out = segment(fx, z, 40, -712, 48, -610) - 7;
+            if (z <= lip && (tarn < 1 || stream < 0)) {
+                water = TARN; h = TARN - 2 - (tarn < 1 ? 5 * (1 - tarn * tarn) : 0); bank = true;
+            } else if (z <= lip && (tarn < 1.5 || stream < 6)) {
+                h = TARN + 1 + n.fbm(x, z, 9, 2, 70); bank = true; water = DRY;
+            } else if (z > lip && (pool < 0 || Math.abs(fx - 40) < 9 && z < -718 || out < 0)) {
+                water = POOL; h = POOL - 2 - (pool < 0 ? Math.min(7, -pool * 0.4) : 0); bank = true;
+            } else if (z > lip && (pool < 7 || out < 7)) {
+                h = Math.min(h, POOL + 1 + Math.max(0, Math.min(pool, out)) * 0.8); h = Math.max(h, POOL + 1); bank = true; water = DRY;
             }
-            if (bank != DRY) h = Math.max(h, bank + 1);
-            if (lakeRim != DRY) h = Math.max(h, lakeRim + 1);
         }
-
-        // --- the sea
-        if (water == DRY && h < SEA) { water = SEA; region = h < SEA - 6 ? Region.OCEAN : Region.SHORE; }
-        else if (water == DRY && far > 0.5 && h < SEA + 4) region = Region.SHORE;
-        else if (far >= 1 && water == DRY) {
-            region = h > 185 ? Region.SNOW_PEAKS : h > 130 ? Region.STONE_CRAGS : h > 105 ? Region.PINE_HIGHLANDS
-                    : fbm(x, z, 800, 3, 17) > 0.05 ? Region.ELDER_FOREST : Region.MEADOWS;
-        }
-
+        if (water == DRY && h < SEA - 0.4) { water = SEA; bank = true; }
+        else if (h < SEA + 2.5) bank = true;
         int ground = (int) Math.round(Math.max(-40, Math.min(300, h)));
-        return new Column(ground, water > ground ? water : DRY, region);
+        if (water != DRY && ground >= water) ground = water - 1;
+        return new Raw(h, water, Math.max(0, Math.min(1, wet)), bank);
+    }
+
+    private static final int TARN = 148, POOL = 76;
+
+    private static double segment(double x, double z, double ax, double az, double bx, double bz) {
+        double dx = bx - ax, dz = bz - az;
+        double t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+        return Math.hypot(x - ax - dx * t, z - az - dz * t);
+    }
+
+    private int ground(int x, int z) {
+        Raw c = raw(x, z);
+        int g = (int) Math.round(Math.max(-40, Math.min(300, c.h)));
+        if (c.water != DRY) return Math.min(g, c.water - 1);
+        // water is always held: no dry neighbour may sit below it
+        g = Math.max(g, Math.max(Math.max(raw(x + 1, z).water, raw(x - 1, z).water), Math.max(raw(x, z + 1).water, raw(x, z - 1).water)));
+        return g;
+    }
+
+    public Column column(int x, int z) {
+        Raw c = raw(x, z);
+        int g = ground(x, z);
+        double gx = (raw(x + 3, z).h - raw(x - 3, z).h) / 6, gz = (raw(x, z + 3).h - raw(x, z - 3).h) / 6;
+        float slope = (float) Math.hypot(gx, gz);
+        // ledges: rock faces break into warped horizontal benches instead of one smooth wall
+        float rough = 0;
+        int beside = Math.max(Math.max(raw(x + 1, z).water, raw(x - 1, z).water), Math.max(raw(x, z + 1).water, raw(x, z - 1).water));
+        if (!c.bank && c.water == DRY && beside == DRY) {
+            rough = (float) (Noise.smooth(0.85, 2.0, slope) * 4.2 + Noise.smooth(150, 230, g) * 1.4);
+            double steep = Noise.smooth(0.9, 1.7, slope);
+            if (steep > 0) {
+                double period = 9, warp = n.fbm(x, z, 60, 2, 67) * 7;
+                double k = (g + warp) / period, f = k - Math.floor(k);
+                double benched = (Math.floor(k) + Noise.smooth(0.3, 0.75, f)) * period - warp;
+                g = (int) Math.round(Noise.lerp(g, benched, steep * 0.7));
+            }
+        }
+        return new Column(g, c.water, region(x, z, g, c, slope), rough, slope, (float) c.wet);
+    }
+
+    /** Whether the block is rock or soil. Above ground only rough rock faces reach. */
+    public boolean solid(Column c, int x, int y, int z) {
+        return density(c, x, y, z) > 0;
+    }
+
+    public double density(Column c, int x, int y, int z) {
+        double d = c.ground + 0.5 - y;
+        if (c.rough > 0.05 && Math.abs(d) < 8)
+            d += c.rough * (n.at3(x / 9.0, y / 5.5, z / 9.0, 71) + 0.5 * n.at3(x / 4.0, y / 3.0, z / 4.0, 72));
+        return d;
+    }
+
+    private Region region(int x, int z, int g, Raw c, double slope) {
+        double wx = x + n.fbm(x, z, 300, 4, 81) * 170, wz = z + n.fbm(x, z, 300, 4, 82) * 170;
+        if (c.water != DRY) {
+            if (g < SEA - 9) return Region.OCEAN;
+            if (Math.hypot(wx, wz - 900) < 420) return Region.MIRROR_LAKE;
+            return c.water <= SEA ? Region.SHORE : Region.RIVER_VALE;
+        }
+        if (g < SEA + 3) return Region.SHORE;
+        double snow = 196 + n.fbm(x, z, 140, 3, 83) * 17;
+        if (g > snow) return Region.SNOW_PEAKS;
+        if (Math.hypot(x - 20, z + 955) < 262 && g > 126) return Region.WHITE_PLATEAU;
+        if (Math.hypot(wx - 800, wz + 700) < 340) return Region.GOLDEN_VALE;
+        if (Math.hypot(wx + 1400, wz - 300) < 215 && g < 108) return Region.HIDDEN_VALLEY;
+        if (g > 150 && slope > 0.9 || g > 178) return Region.STONE_CRAGS;
+        if (Math.hypot(wx + 100, wz + 20) < 125) return Region.BLOSSOM_SLOPES;
+        if (Math.hypot(wx, wz) < 270) return Region.QUIET_HILLS;
+        if (g > 118 || wz < -720) return Region.PINE_HIGHLANDS;
+        if (wx < -300 && wz < 900) return Region.ELDER_FOREST;
+        if (wx > 470 && wz > -300 && wz < 1000) return Region.ANCIENT_MOOR;
+        if (c.wet > 0.82) return Region.RIVER_VALE;
+        double far = Math.max(Math.abs(x), Math.abs(z));
+        if (far > 2200 && n.fbm(x, z, 700, 3, 84) > 0.05) return g > 95 ? Region.PINE_HIGHLANDS : Region.ELDER_FOREST;
+        return Region.MEADOWS;
     }
 }

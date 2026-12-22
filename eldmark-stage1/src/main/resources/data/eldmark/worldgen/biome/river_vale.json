@@ -11,14 +11,14 @@
     "grass_color": "#72a83e",
     "foliage_color": "#528c30"
   },
-  "carvers": [],
+  "carvers": [
+    "minecraft:cave_extra_underground"
+  ],
   "features": [
     [
       "eldmark:finish"
     ],
-    [
-      "minecraft:lake_lava_underground"
-    ],
+    [],
     [
       "minecraft:amethyst_geode"
     ],
