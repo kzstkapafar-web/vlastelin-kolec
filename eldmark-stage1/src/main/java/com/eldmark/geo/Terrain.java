@@ -112,7 +112,8 @@ final class Terrain {
         double gd = Math.hypot(x - 800 + n.fbm(x, z, 80, 3, 41) * 36, z + 700 + n.fbm(x, z, 80, 3, 42) * 36);
         if (gd < 330) {
             h = Noise.lerp(h, 88 + n.fbm(x, z, 110, 3, 43) * 7, 1 - Noise.smooth(180, 330, gd));
-            double m = 1 - Noise.smooth(30, 125, gd);
+            // spurs and gullies, so it reads as a crag and not a cone
+            double m = 1 - Noise.smooth(30, 135, gd * (1 + (n.ridged(x, z, 46, 3, 47) - 0.5) * 0.8 * Noise.smooth(20, 55, gd)));
             h += m * m * (66 + n.ridged(x, z, 55, 4, 44) * 14 - 7);
         }
         // the blossom hill beside the start

@@ -43,7 +43,38 @@ public final class Geography {
     private record Entry(int x, int z, Raw raw) {}
     private final ThreadLocal<Entry[]> cache = ThreadLocal.withInitial(() -> new Entry[SLOTS]);
 
+    private final ThreadLocal<Entry[]> stitched = ThreadLocal.withInitial(() -> new Entry[SLOTS]);
+
+    /** The sampled column, with waters that only touch corner to corner joined so that they really flow. */
     private Raw raw(int x, int z) {
+        Entry[] c = stitched.get();
+        int slot = (((x & 255) << 7) ^ (z & 127) ^ ((z & 128) << 7)) & (SLOTS - 1);
+        Entry e = c[slot];
+        if (e == null || e.x != x || e.z != z) {
+            e = new Entry(x, z, stitch(x, z));
+            c[slot] = e;
+        }
+        return e.raw;
+    }
+
+    private Raw stitch(int x, int z) {
+        Raw r = sample(x, z);
+        if (r.water != DRY) return r;
+        // a single dry column between two stretches of the same water is a plug: open it
+        for (int d = 0; d < 2; d++) {
+            int a = sample(x - 1 + d, z - d).water, b = sample(x + 1 - d, z + d).water;
+            if (a != DRY && b != DRY && Math.abs(a - b) <= 2) return new Raw(Math.min(r.h, Math.min(a, b) - 1), Math.min(a, b), r.wet, true);
+        }
+        for (int dx = -1; dx <= 1; dx += 2) for (int dz = -1; dz <= 1; dz += 2) {
+            int a = sample(x + dx, z).water, b = sample(x, z + dz).water;
+            if (a == DRY || b == DRY || Math.abs(a - b) > 2 || sample(x + dx, z + dz).water != DRY) continue;
+            int level = Math.min(a, b);
+            return new Raw(Math.min(r.h, level - 1), level, r.wet, true);
+        }
+        return r;
+    }
+
+    private Raw sample(int x, int z) {
         Entry[] c = cache.get();
         int slot = ((x & 255) << 7) ^ (z & 127) ^ ((z & 128) << 7);
         Entry e = c[slot & (SLOTS - 1)];
@@ -53,6 +84,9 @@ public final class Geography {
         }
         return e.raw;
     }
+
+    /** Water surface of a column, or DRY; cheaper than column() for maps and checks. */
+    public int water(int x, int z) { return raw(x, z).water; }
 
     private double base(double x, double z) {
         Realm r = realm != null ? realm : realm();
@@ -80,6 +114,9 @@ public final class Geography {
             int li = (int) Math.floor(lx), lj = (int) Math.floor(lz);
             float lakeLevel = Realm.NONE;
             for (int b = 0; b < 2; b++) for (int a = 0; a < 2; a++) lakeLevel = Math.max(lakeLevel, r.lake[(lj + b) * Realm.N + li + a]);
+
+            // ground that already lies under a lake or the sea gets no river banks: they would dam it
+            boolean drowned = h < SEA - 0.4 || lakeLevel > Realm.NONE && h < lakeLevel - 0.2;
 
             double[] found = null;
             int[] list = r.near[cell];
@@ -109,7 +146,7 @@ public final class Geography {
                     h = Math.min(h, lv - 1 - (1 + w * 0.34) * (1 - k * k));
                     water = lv;
                     bank = true;
-                } else if (edge < 26) {
+                } else if (edge < 26 && !drowned) {
                     // a shelving bank that rises into the valley side
                     double shore = lv + 0.4 + edge * 0.34 + n.fbm(x, z, 17, 2, 66) * 1.6 * Math.min(1, edge / 5);
                     double k = Noise.smooth(3, 26, edge);
@@ -130,13 +167,22 @@ public final class Geography {
             double stream = segment(fx, z, 30, -860, 40, lip) - 5;
             double pool = Math.hypot(fx - 40, (z + 718) * 0.9) - 25 - n.at(x / 11.0, z / 11.0, 69) * 4;
             double out = segment(fx, z, 40, -712, 48, -610) - 7;
-            if (z <= lip && (tarn < 1 || stream < 0)) {
+            // a tooth of rock on the lip parts the fall into a broad and a narrow strand
+            boolean tooth = z <= lip && z > lip - 9 && Math.abs(fx - 37.5 - n.at(z / 4.0, 0.5, 73)) < 0.8 + (z - lip + 9) * 0.07;
+            if (tooth) {
+                h = TARN + 1 + Math.max(0, n.at(x / 3.0, z / 3.0, 74) * 2 + 1); water = DRY; bank = true;
+            } else if (z <= lip && (tarn < 1 || stream < 0)) {
                 water = TARN; h = TARN - 2 - (tarn < 1 ? 5 * (1 - tarn * tarn) : 0); bank = true;
             } else if (z <= lip && (tarn < 1.5 || stream < 6)) {
-                h = TARN + 1 + n.fbm(x, z, 9, 2, 70); bank = true; water = DRY;
+                // the tarn's rim stays dry, except where a brook comes in: that runs straight into the tarn
+                if (water != DRY && z < -868) { water = TARN; h = TARN - 2; }
+                else { h = TARN + 1 + n.fbm(x, z, 9, 2, 70); water = DRY; }
+                bank = true;
             } else if (z > lip && (pool < 0 || Math.abs(fx - 40) < 9 && z < -718 || out < 0)) {
                 water = POOL; h = POOL - 2 - (pool < 0 ? Math.min(7, -pool * 0.4) : 0); bank = true;
-            } else if (z > lip && (pool < 7 || out < 7)) {
+                // fallen blocks of the cliff break the surface of the plunge pool, off the line of the outflow
+                if (z < -726 && z > lip + 9 && Math.abs(fx - 40) > 6 && n.at(x / 3.0, z / 3.0, 75) > 0.42) { water = DRY; h = POOL + 1 + Math.max(0, n.at(x / 2.0, z / 2.0, 76)) * 2; }
+            } else if (z > lip && water == DRY && (pool < 7 || out < 7)) {
                 h = Math.min(h, POOL + 1 + Math.max(0, Math.min(pool, out)) * 0.8); h = Math.max(h, POOL + 1); bank = true; water = DRY;
             }
         }
@@ -164,37 +210,93 @@ public final class Geography {
         return g;
     }
 
-    public Column column(int x, int z) {
+    private record Shape(int x, int z, int g, float slope, float rough, Raw raw) {}
+    private final ThreadLocal<Shape[]> shapes = ThreadLocal.withInitial(() -> new Shape[SLOTS]);
+
+    /** Ground with rock ledges and jagged faces, before spikes are removed. */
+    private Shape shape(int x, int z) {
+        Shape[] cached = shapes.get();
+        int slot = (((x & 255) << 7) ^ (z & 127) ^ ((z & 128) << 7)) & (SLOTS - 1);
+        Shape e = cached[slot];
+        if (e != null && e.x == x && e.z == z) return e;
         Raw c = raw(x, z);
         int g = ground(x, z);
         double gx = (raw(x + 3, z).h - raw(x - 3, z).h) / 6, gz = (raw(x, z + 3).h - raw(x, z - 3).h) / 6;
         float slope = (float) Math.hypot(gx, gz);
-        // ledges: rock faces break into warped horizontal benches instead of one smooth wall
         float rough = 0;
-        int beside = Math.max(Math.max(raw(x + 1, z).water, raw(x - 1, z).water), Math.max(raw(x, z + 1).water, raw(x, z - 1).water));
-        if (!c.bank && c.water == DRY && beside == DRY) {
+        if (!c.bank && c.water == DRY && beside(x, z) == DRY) {
             rough = (float) (Noise.smooth(0.85, 2.0, slope) * 4.2 + Noise.smooth(150, 230, g) * 1.4);
-            double steep = Noise.smooth(0.9, 1.7, slope);
+            double steep = Noise.smooth(0.9, 1.7, slope), h = g;
             if (steep > 0) {
+                // ledges: rock faces break into warped benches instead of one smooth wall
                 double period = 9, warp = n.fbm(x, z, 60, 2, 67) * 7;
-                double k = (g + warp) / period, f = k - Math.floor(k);
-                double benched = (Math.floor(k) + Noise.smooth(0.3, 0.75, f)) * period - warp;
-                g = (int) Math.round(Noise.lerp(g, benched, steep * 0.7));
+                double k = (h + warp) / period, f = k - Math.floor(k);
+                h = Noise.lerp(h, (Math.floor(k) + Noise.smooth(0.3, 0.75, f)) * period - warp, steep * 0.7);
             }
+            // buttresses and gullies: every column still stands on the ground, so nothing hangs
+            h += (n.ridged(x, z, 9, 2, 68) - 0.5) * rough * 0.9;
+            g = (int) Math.round(h);
         }
-        return new Column(g, c.water, region(x, z, g, c, slope), rough, slope, (float) c.wet);
+        e = new Shape(x, z, g, slope, rough, c);
+        cached[slot] = e;
+        return e;
     }
 
-    /** Whether the block is rock or soil. Above ground only rough rock faces reach. */
+    private int beside(int x, int z) {
+        return Math.max(Math.max(raw(x + 1, z).water, raw(x - 1, z).water), Math.max(raw(x, z + 1).water, raw(x, z - 1).water));
+    }
+
+    /** Raised water gets a bank a few blocks thick instead of a thin rim. */
+    private int levee(int x, int z) {
+        int best = DRY;
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+            int far = Math.abs(dx) + Math.abs(dz);
+            if (far < 2 || far > 3) continue;
+            best = Math.max(best, raw(x + dx, z + dz).water - (far - 1) * 2);
+        }
+        return best;
+    }
+
+    private record Level(int x, int z, int g) {}
+    private final ThreadLocal<Level[]> levels = ThreadLocal.withInitial(() -> new Level[SLOTS]);
+
+    /** Ground with lone spikes, pits and one-block blades taken off; banks still hold their water. */
+    private int trimmed(int x, int z) {
+        Level[] cached = levels.get();
+        int slot = (((x & 255) << 7) ^ (z & 127) ^ ((z & 128) << 7)) & (SLOTS - 1);
+        Level e = cached[slot];
+        if (e != null && e.x == x && e.z == z) return e.g;
+        Shape s = shape(x, z);
+        int g = s.g;
+        if (s.raw.water == DRY) g = held(x, z, trim(g, shape(x + 1, z).g, shape(x - 1, z).g, shape(x, z + 1).g, shape(x, z - 1).g));
+        cached[slot] = new Level(x, z, g);
+        return g;
+    }
+
+    private static int trim(int g, int e, int w, int s, int n) {
+        int hi = Math.max(Math.max(e, w), Math.max(s, n)), lo = Math.min(Math.min(e, w), Math.min(s, n));
+        g = Math.max(lo - 1, Math.min(hi + 1, g));
+        // no blades: a column may not tower over both of two opposite neighbours
+        return Math.min(g, Math.min(Math.max(e, w), Math.max(s, n)) + 4);
+    }
+
+    private int held(int x, int z, int g) { return Math.max(g, Math.max(beside(x, z), levee(x, z))); }
+
+    public Column column(int x, int z) {
+        Shape s = shape(x, z);
+        Raw c = s.raw;
+        int g = trimmed(x, z);
+        if (c.water == DRY) g = held(x, z, trim(g, trimmed(x + 1, z), trimmed(x - 1, z), trimmed(x, z + 1), trimmed(x, z - 1)));
+        return new Column(g, c.water, region(x, z, g, c, s.slope), s.rough, s.slope, (float) c.wet);
+    }
+
+    /** The terrain is a heightfield: solid up to the ground of its column. */
     public boolean solid(Column c, int x, int y, int z) {
-        return density(c, x, y, z) > 0;
+        return y <= c.ground;
     }
 
     public double density(Column c, int x, int y, int z) {
-        double d = c.ground + 0.5 - y;
-        if (c.rough > 0.05 && Math.abs(d) < 8)
-            d += c.rough * (n.at3(x / 9.0, y / 5.5, z / 9.0, 71) + 0.5 * n.at3(x / 4.0, y / 3.0, z / 4.0, 72));
-        return d;
+        return c.ground + 0.5 - y;
     }
 
     private Region region(int x, int z, int g, Raw c, double slope) {

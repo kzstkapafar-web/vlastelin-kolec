@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "tip=false": {
+      "model": "eldmark:block/blossom_fall"
+    },
+    "tip=true": {
+      "model": "eldmark:block/blossom_fall"
+    }
+  }
+}

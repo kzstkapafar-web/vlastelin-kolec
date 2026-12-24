@@ -1,0 +1,63 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "eldmark:block/mossy_crag_stone",
+        "weight": 2
+      },
+      {
+        "model": "eldmark:block/mossy_crag_stone",
+        "weight": 2,
+        "y": 90
+      },
+      {
+        "model": "eldmark:block/mossy_crag_stone",
+        "weight": 2,
+        "y": 180
+      },
+      {
+        "model": "eldmark:block/mossy_crag_stone",
+        "weight": 2,
+        "y": 270
+      },
+      {
+        "model": "eldmark:block/mossy_crag_stone_1",
+        "weight": 1
+      },
+      {
+        "model": "eldmark:block/mossy_crag_stone_1",
+        "weight": 1,
+        "y": 90
+      },
+      {
+        "model": "eldmark:block/mossy_crag_stone_1",
+        "weight": 1,
+        "y": 180
+      },
+      {
+        "model": "eldmark:block/mossy_crag_stone_1",
+        "weight": 1,
+        "y": 270
+      },
+      {
+        "model": "eldmark:block/mossy_crag_stone_2",
+        "weight": 1
+      },
+      {
+        "model": "eldmark:block/mossy_crag_stone_2",
+        "weight": 1,
+        "y": 90
+      },
+      {
+        "model": "eldmark:block/mossy_crag_stone_2",
+        "weight": 1,
+        "y": 180
+      },
+      {
+        "model": "eldmark:block/mossy_crag_stone_2",
+        "weight": 1,
+        "y": 270
+      }
+    ]
+  }
+}

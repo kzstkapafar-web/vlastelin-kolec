@@ -1,0 +1,42 @@
+{
+  "textures": {
+    "particle": "eldmark:block/red_banner",
+    "p": "eldmark:block/red_banner"
+  },
+  "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
+  "elements": [
+    {
+      "from": [
+        0,
+        -16,
+        14.5
+      ],
+      "to": [
+        16,
+        16,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#p"
+        },
+        "south": {
+          "uv": [
+            16,
+            0,
+            0,
+            16
+          ],
+          "texture": "#p"
+        }
+      }
+    }
+  ]
+}

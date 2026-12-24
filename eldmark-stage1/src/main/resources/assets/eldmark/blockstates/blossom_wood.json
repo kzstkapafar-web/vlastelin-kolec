@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "eldmark:block/blossom_wood_horizontal",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "eldmark:block/blossom_wood"
+    },
+    "axis=z": {
+      "model": "eldmark:block/blossom_wood_horizontal",
+      "x": 90
+    }
+  }
+}

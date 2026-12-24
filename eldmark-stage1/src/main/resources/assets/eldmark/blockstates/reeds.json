@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "half=lower": {
+      "model": "eldmark:block/reeds_bottom"
+    },
+    "half=upper": {
+      "model": "eldmark:block/reeds_top"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "eldmark:block/crag_stone_slab"
+    },
+    "type=top": {
+      "model": "eldmark:block/crag_stone_slab_top"
+    },
+    "type=double": {
+      "model": "eldmark:block/crag_stone"
+    }
+  }
+}

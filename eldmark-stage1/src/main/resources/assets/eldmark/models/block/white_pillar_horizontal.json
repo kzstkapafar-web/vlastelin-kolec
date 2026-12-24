@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column_horizontal",
+  "textures": {
+    "side": "eldmark:block/white_pillar",
+    "end": "eldmark:block/white_pillar_top"
+  }
+}

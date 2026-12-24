@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "hanging=false": {
+      "model": "eldmark:block/elven_lantern"
+    },
+    "hanging=true": {
+      "model": "eldmark:block/elven_lantern_hanging"
+    }
+  }
+}

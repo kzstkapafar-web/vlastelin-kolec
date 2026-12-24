@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "eldmark:block/lichen_stone",
+    "top": "eldmark:block/lichen_stone",
+    "side": "eldmark:block/lichen_stone"
+  }
+}

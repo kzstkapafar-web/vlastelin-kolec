@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "eldmark:block/small_stones"
+      },
+      {
+        "model": "eldmark:block/small_stones",
+        "y": 90
+      },
+      {
+        "model": "eldmark:block/small_stones",
+        "y": 180
+      },
+      {
+        "model": "eldmark:block/small_stones",
+        "y": 270
+      }
+    ]
+  }
+}

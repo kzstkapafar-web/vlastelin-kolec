@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "tip=false": {
+      "model": "eldmark:block/golden_fall"
+    },
+    "tip=true": {
+      "model": "eldmark:block/golden_fall"
+    }
+  }
+}

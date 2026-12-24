@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "eldmark:block/mossy_warm_brick_slab"
+    },
+    "type=top": {
+      "model": "eldmark:block/mossy_warm_brick_slab_top"
+    },
+    "type=double": {
+      "model": "eldmark:block/mossy_warm_bricks"
+    }
+  }
+}

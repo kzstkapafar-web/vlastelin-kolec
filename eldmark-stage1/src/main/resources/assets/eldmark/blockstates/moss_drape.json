@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "tip=false": {
+      "model": "eldmark:block/moss_drape"
+    },
+    "tip=true": {
+      "model": "eldmark:block/moss_drape"
+    }
+  }
+}

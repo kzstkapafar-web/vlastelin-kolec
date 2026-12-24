@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "eldmark:block/mossy_warm_bricks",
+    "top": "eldmark:block/mossy_warm_bricks",
+    "side": "eldmark:block/mossy_warm_bricks"
+  }
+}

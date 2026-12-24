@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "eldmark:block/goldwood_slab"
+    },
+    "type=top": {
+      "model": "eldmark:block/goldwood_slab_top"
+    },
+    "type=double": {
+      "model": "eldmark:block/goldwood_planks"
+    }
+  }
+}

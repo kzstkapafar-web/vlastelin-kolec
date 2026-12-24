@@ -1,5 +1,9 @@
 package com.eldmark.geo;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.PriorityQueue;
 import java.util.Arrays;
 import java.util.Random;
 import java.util.stream.IntStream;
@@ -64,6 +68,319 @@ final class Realm {
     private static double[] weights(double t) {
         double t2 = t * t, t3 = t2 * t;
         return new double[]{(-t3 + 2 * t2 - t) / 2, (3 * t3 - 5 * t2 + 2) / 2, (-3 * t3 + 4 * t2 + t) / 2, (t3 - t2) / 2};
+    }
+
+    // ------------------------------------------------------------ every river ends in water
+    /**
+     * The raw drainage stops at the edge of the realm and leaves lakes without outlets. This pass gives every
+     * lake an outflow and leads every river on to the sea or into another river; where only a mountain lies
+     * ahead, the river ends in a broad lake of its own.
+     */
+    private final class Drainage {
+        private static final int LIMIT = 2860;
+        private final boolean[] river;
+        private final float[] area, ground = new float[N * N];
+        private final int[] group = new int[N * N];
+        private final boolean[] ocean = new boolean[N * N];
+
+        Drainage(Terrain t, boolean[] river, float[] area) {
+            this.river = river;
+            this.area = area;
+            // the ground as the world will have it, blended into the far land at the rim
+            IntStream.range(0, N).parallel().forEach(j -> {
+                for (int i = 0; i < N; i++) {
+                    int c = j * N + i;
+                    double x = at(i), z = at(j), edge = Math.max(Math.abs(x), Math.abs(z));
+                    ground[c] = edge > 2650 ? (float) Noise.lerp(height[c], t.wild(x, z), Noise.smooth(2650, 2950, edge)) : height[c];
+                }
+            });
+        }
+
+        private double at(int i) { return -HALF + (i + 0.5) * CELL; }
+
+        /** Only a really large body below sea level counts as the sea; smaller hollows are lakes that need an outlet. */
+        private boolean sea(int c) { return ocean[c]; }
+
+        private boolean low(int c) { return ground[c] <= Geography.SEA - 2; }
+
+        /** Finds the sea and returns the other hollows that hold standing water. */
+        private List<int[]> hollows() {
+            List<int[]> small = new ArrayList<>();
+            boolean[] seen = new boolean[N * N];
+            int[] cells = new int[N * N];
+            for (int s = 0; s < N * N; s++) {
+                if (seen[s] || !low(s)) continue;
+                int head = 0, size = 0;
+                cells[size++] = s;
+                seen[s] = true;
+                while (head < size) {
+                    int c = cells[head++], i = c % N, j = c / N;
+                    for (int d = 0; d < 4; d++) {
+                        int a = i + DX[d], b = j + DZ[d];
+                        if (a < 0 || b < 0 || a >= N || b >= N || seen[b * N + a] || !low(b * N + a)) continue;
+                        seen[b * N + a] = true;
+                        cells[size++] = b * N + a;
+                    }
+                }
+                if (size >= 12_000) for (int k = 0; k < size; k++) ocean[cells[k]] = true;
+                else if (size > 20) small.add(Arrays.copyOf(cells, size));
+            }
+            return small;
+        }
+
+        private boolean allowed(int c) { return Math.max(Math.abs(at(c % N)), Math.abs(at(c / N))) < LIMIT; }
+
+        private void open(int c, float width) {
+            if (!river[c]) {
+                river[c] = true;
+                double natural = lake[c] > NONE ? lake[c] : ground[c] - 1.2;
+                level[c] = (float) Math.max(Geography.SEA, natural);
+                Realm.this.width[c] = width;
+            }
+        }
+
+        /** Follows the drainage from a spring or a lake until it meets a river or the sea. */
+        private void trace(int c, float width) {
+            open(c, width);
+            for (int o = next[c], steps = 0; o >= 0 && allowed(o) && steps < 2000; c = o, o = next[o], steps++) {
+                if (river[o] || sea(o)) return;
+                open(o, width);
+            }
+        }
+
+        void connect() {
+            List<int[]> hollows = hollows();
+            lakeOutlets();
+            // the stream below the great fall of the white crag
+            int fall = (int) ((-608 + HALF) / (double) CELL) * N + (int) ((48 + HALF) / (double) CELL);
+            open(fall, 6);
+            level[fall] = Math.min(level[fall], 76);
+            trace(fall, 6);
+
+            // which river cells already belong to a network that reaches the sea
+            boolean[] joined = new boolean[N * N];
+            List<Integer> loose = new ArrayList<>();
+            Arrays.fill(group, -1);
+            int[] path = new int[N * N];
+            for (int s = 0; s < N * N; s++) {
+                if (!river[s] || group[s] >= 0) continue;
+                int c = s, length = 0;
+                while (group[c] < 0) {
+                    path[length++] = c;
+                    group[c] = -2;
+                    int o = next[c];
+                    if (o < 0 || !river[o] || group[o] == -2) break;
+                    c = o;
+                }
+                int root = group[c] >= 0 ? group[c] : c;
+                for (int k = 0; k < length; k++) group[path[k]] = root;
+                if (root == c && group[c] == c) {
+                    int o = next[c];
+                    if (sea(c) || o >= 0 && sea(o)) joined[c] = true;
+                    else loose.add(c);
+                }
+            }
+            loose.sort((a, b) -> Float.compare(area[b], area[a]));
+
+            for (int root : loose) lead(root, joined);
+            // standing water below sea level that no river has reached yet gets its own way out
+            for (int[] hollow : hollows) {
+                int out = -1;
+                boolean wetted = false;
+                for (int c : hollow) {
+                    wetted |= river[c];
+                    if (allowed(c) && (out < 0 || ground[c] > ground[out])) out = c;
+                }
+                if (wetted || out < 0) continue;
+                open(out, 4);
+                group[out] = out;
+                lead(out, joined);
+            }
+            mouths();
+            descend();
+        }
+
+        private void lakeOutlets() {
+            boolean[] seen = new boolean[N * N];
+            int[] stack = new int[N * N], body = new int[N * N];
+            for (int s = 0; s < N * N; s++) {
+                if (seen[s] || lake[s] == NONE) continue;
+                int top = 0, out = s, size = 0, count = 0;
+                stack[top++] = s;
+                seen[s] = true;
+                while (top > 0) {
+                    int c = stack[--top];
+                    body[count++] = c;
+                    size++;
+                    if (area[c] > area[out]) out = c;
+                    for (int d = 0; d < 4; d++) {
+                        int o = c + DX[d] + DZ[d] * N;
+                        if (o < 0 || o >= N * N || seen[o] || lake[o] == NONE) continue;
+                        seen[o] = true;
+                        stack[top++] = o;
+                    }
+                }
+                // every cell of a lake lies under its surface, so no sill cuts the lake in two
+                for (int c = 0; c < count; c++) {
+                    int cell = body[c];
+                    height[cell] = Math.min(height[cell], lake[cell] - 1.5f);
+                }
+                if (size > 20 && allowed(out)) trace(out, (float) Math.min(5, 2.2 + Math.sqrt(area[out]) * 0.026));
+            }
+        }
+
+        private int root(int c) {
+            while (group[c] != c) c = group[c] = group[group[c]];
+            return c;
+        }
+
+        private final float[] cost = new float[N * N];
+        private final int[] came = new int[N * N];
+
+        /**
+         * The easiest water course from a loose end to the sea or to a river that already arrives somewhere.
+         * It never turns back into its own river. Returns the cells after the start, or null if there is none.
+         */
+        private List<Integer> route(int root, boolean[] joined) {
+            Arrays.fill(cost, Float.MAX_VALUE);
+            PriorityQueue<long[]> queue = new PriorityQueue<>((a, b) -> a[0] != b[0] ? Long.compare(a[0], b[0]) : Long.compare(a[1], b[1]));
+            cost[root] = 0;
+            queue.add(new long[]{0, root});
+            while (!queue.isEmpty()) {
+                long[] head = queue.poll();
+                int c = (int) head[1];
+                if (head[0] > (long) (cost[c] * 64)) continue;
+                if (c != root && (sea(c) || river[c])) {
+                    List<Integer> course = new ArrayList<>();
+                    for (int o = c; o != root; o = came[o]) course.add(o);
+                    Collections.reverse(course);
+                    return course;
+                }
+                for (int d = 0; d < 8; d++) {
+                    int a = c % N + DX[d], b = c / N + DZ[d];
+                    if (a < 0 || b < 0 || a >= N || b >= N) continue;
+                    int o = b * N + a;
+                    if (!allowed(o) || river[o] && root(o) == root) continue;
+                    // water wants low ground, and hates to climb
+                    float step = DIST[d] * (1 + 0.12f * Math.max(0, ground[o] - Geography.SEA)) + 6 * Math.max(0, ground[o] - ground[c]);
+                    if (cost[c] + step < cost[o]) {
+                        cost[o] = cost[c] + step;
+                        came[o] = c;
+                        queue.add(new long[]{(long) (cost[o] * 64), o});
+                    }
+                }
+            }
+            return null;
+        }
+
+        private void lead(int root, boolean[] joined) {
+            if (root(root) != root) return;
+            List<Integer> course = route(root, joined);
+            float cut = 0;
+            if (course != null) for (int o : course) if (!river[o]) cut = Math.max(cut, ground[o] - level[root]);
+            if (course == null || cut > 38) {
+                pool(root);
+                joined[root] = true;
+                return;
+            }
+            int c = root, end = course.get(course.size() - 1);
+            for (int o : course) {
+                next[c] = o;
+                if (o != end) {
+                    open(o, Realm.this.width[c]);
+                    level[o] = Math.min(level[o], level[c]);
+                    group[o] = root;
+                } else if (river[o]) {
+                    Realm.this.width[o] = Math.max(Realm.this.width[o], Realm.this.width[c]);
+                } else {
+                    Realm.this.width[o] = -1;
+                }
+                c = o;
+            }
+            if (river[end]) group[root] = root(end);
+            else joined[root] = true;
+        }
+
+        /** A terminal lake, sunk below everything around it. */
+        private void pool(int root) {
+            int ci = root % N, cj = root / N, radius = 15;
+            float rim = level[root] + 1;
+            for (int k = 0; k < 64; k++) {
+                double a = k * Math.PI / 32;
+                rim = Math.min(rim, ground[(cj + (int) Math.round(Math.sin(a) * (radius + 1))) * N + ci + (int) Math.round(Math.cos(a) * (radius + 1))]);
+            }
+            float surface = (float) Math.floor(Math.max(Geography.SEA, rim - 1));
+            for (int b = -radius; b <= radius; b++) for (int a = -radius; a <= radius; a++) {
+                double wobble = 0.8 + 0.2 * Math.sin(Math.atan2(b, a) * 3 + root % 7) + 0.1 * Math.sin(Math.atan2(b, a) * 7 + root % 11);
+                double q = Math.hypot(a, b) / (radius * wobble);
+                if (q >= 1) continue;
+                int c = (cj + b) * N + ci + a;
+                height[c] = ground[c] = (float) Math.min(height[c], surface - 1 - 6 * (1 - q * q));
+                lake[c] = surface;
+            }
+            level[root] = Math.min(level[root], surface);
+            next[root] = -1;
+        }
+
+        /** Carries each river well out into the sea so that no bar of land cuts it off. */
+        private void mouths() {
+            int[] into = new int[N * N];
+            Arrays.fill(into, -1);
+            for (int c = 0; c < N * N; c++) if (river[c] && next[c] >= 0) into[next[c]] = c;
+            List<Integer> ends = new ArrayList<>();
+            for (int c = 0; c < N * N; c++) {
+                if (!river[c]) continue;
+                int o = next[c];
+                if (o < 0 ? sea(c) || low(c) : !river[o] && (sea(o) || low(o))) ends.add(c);
+            }
+            for (int end : ends) {
+                int c = end, back = into[c] >= 0 ? into[c] : c;
+                int dx = Integer.signum(c % N - back % N), dz = Integer.signum(c / N - back / N);
+                float width = Realm.this.width[c];
+                for (int step = 0; step < 8; step++) {
+                    // downhill, and rather straight on than sideways
+                    int best = -1;
+                    float score = Float.MAX_VALUE;
+                    for (int d = 0; d < 8; d++) {
+                        int a = c % N + DX[d], b = c / N + DZ[d];
+                        if (a < 0 || b < 0 || a >= N || b >= N || river[b * N + a] || !allowed(b * N + a)) continue;
+                        float v = ground[b * N + a] - 0.8f * (DX[d] * dx + DZ[d] * dz) / DIST[d];
+                        if (v < score) { score = v; best = b * N + a; }
+                    }
+                    if (best < 0 || ground[best] > Geography.SEA + 1.5f) break;
+                    next[c] = best;
+                    open(best, width);
+                    level[best] = Geography.SEA;
+                    next[best] = -1;
+                    dx = Integer.signum(best % N - c % N);
+                    dz = Integer.signum(best / N - c / N);
+                    c = best;
+                }
+            }
+        }
+
+        /** Water never climbs going downstream. */
+        private void descend() {
+            int[] waiting = new int[N * N], ready = new int[N * N];
+            for (int c = 0; c < N * N; c++) if (river[c] && next[c] >= 0 && river[next[c]]) waiting[next[c]]++;
+            int head = 0, tail = 0;
+            for (int c = 0; c < N * N; c++) if (river[c] && waiting[c] == 0) ready[tail++] = c;
+            while (head < tail) {
+                int c = ready[head++], o = next[c];
+                if (o < 0 || !river[o]) continue;
+                level[o] = Math.max(Geography.SEA, Math.min(level[o], level[c]));
+                // nor does a river narrow on its way down
+                Realm.this.width[o] = Math.max(Realm.this.width[o], Realm.this.width[c]);
+                if (--waiting[o] == 0) ready[tail++] = o;
+            }
+            // a tributary cuts down to meet its river instead of pouring off an embankment
+            while (tail > 0) {
+                int c = ready[--tail], o = next[c];
+                if (o < 0 || !river[o] || lake[c] > NONE) continue;
+                float meet = level[o] + 1.5f;
+                if (level[c] > meet && ground[c] - meet < 22) level[c] = meet;
+            }
+        }
     }
 
     // ------------------------------------------------------------ drainage
@@ -233,8 +550,12 @@ final class Realm {
             if (size > 90 && deepest > 3 && (named || size < 850)) {
                 // the hidden valley keeps a small tarn, not a basin filled to the brim
                 float cap = Math.hypot(cx + 1400, cz - 300) < 260 ? 84 : 10_000;
+                // one lake, one surface: the fill heights creep by tiny steps, so take the lowest
+                float spill = Float.MAX_VALUE;
+                for (int k = 0; k < size; k++) spill = Math.min(spill, filled[cells[k]]);
+                float surface = (float) Math.floor(Math.min(cap, spill - 0.5f));
                 for (int k = 0; k < size; k++)
-                    if (height[cells[k]] < cap) lake[cells[k]] = (float) Math.floor(Math.min(cap, filled[cells[k]] - 0.5f));
+                    if (height[cells[k]] < cap) lake[cells[k]] = surface;
             } else {
                 for (int k = 0; k < size; k++) height[cells[k]] = Math.max(height[cells[k]], filled[cells[k]] - 0.2f);
             }
@@ -244,19 +565,15 @@ final class Realm {
         for (int c = 0; c < N * N; c++) {
             int i = c % N, j = c / N;
             double x = -HALF + (i + 0.5) * CELL, z = -HALF + (j + 0.5) * CELL;
-            boolean inside = Math.max(Math.abs(x), Math.abs(z)) < 2700;
+            boolean inside = Math.max(Math.abs(x), Math.abs(z)) < 2640;
             river[c] = inside && area[c] > 2400 && height[c] > Geography.SEA - 3;
             rx[c] = (float) x; rz[c] = (float) z;
             width[c] = river[c] ? (float) Math.min(11, 1.6 + Math.sqrt(area[c]) * 0.026) : -1;
             // never above its own ground: rivers cut into the land instead of riding on embankments
             double natural = lake[c] > NONE ? lake[c] : Math.min(filled[c] - 2.2, height[c] - 1.2);
-            level[c] = (float) (Math.max(Geography.SEA - 1, natural));
+            level[c] = (float) (Math.max(Geography.SEA, natural));
         }
-        // water never climbs going downstream
-        for (int k = N * N - 1; k >= 0; k--) {
-            int c = order[k], o = next[c];
-            if (river[c] && o >= 0 && river[o]) level[o] = Math.min(level[o], level[c]);
-        }
+        new Drainage(t, river, area).connect();
         // relax the eight-direction zigzag into curves
         int[] main = new int[N * N];
         Arrays.fill(main, -1);

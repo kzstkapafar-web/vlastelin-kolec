@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "eldmark:block/white_stone",
+    "top": "eldmark:block/white_stone",
+    "side": "eldmark:block/white_stone"
+  }
+}

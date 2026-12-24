@@ -1,0 +1,42 @@
+{
+  "textures": {
+    "particle": "eldmark:block/round_door",
+    "p": "eldmark:block/round_door"
+  },
+  "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
+  "elements": [
+    {
+      "from": [
+        -16,
+        -16,
+        14.5
+      ],
+      "to": [
+        32,
+        32,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#p"
+        },
+        "south": {
+          "uv": [
+            16,
+            0,
+            0,
+            16
+          ],
+          "texture": "#p"
+        }
+      }
+    }
+  ]
+}

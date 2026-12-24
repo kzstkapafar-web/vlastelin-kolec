@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "eldmark:block/lichen_stone_slab"
+    },
+    "type=top": {
+      "model": "eldmark:block/lichen_stone_slab_top"
+    },
+    "type=double": {
+      "model": "eldmark:block/lichen_stone"
+    }
+  }
+}

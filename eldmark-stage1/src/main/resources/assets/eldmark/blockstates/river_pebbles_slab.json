@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "eldmark:block/river_pebbles_slab"
+    },
+    "type=top": {
+      "model": "eldmark:block/river_pebbles_slab_top"
+    },
+    "type=double": {
+      "model": "eldmark:block/river_pebbles"
+    }
+  }
+}

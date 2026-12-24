@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "eldmark:block/wall_ivy"
+    },
+    "facing=east": {
+      "model": "eldmark:block/wall_ivy",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "eldmark:block/wall_ivy",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "eldmark:block/wall_ivy",
+      "y": 270
+    }
+  }
+}

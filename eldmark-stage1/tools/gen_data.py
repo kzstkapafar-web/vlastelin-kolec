@@ -138,7 +138,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="eldmark"
-version="0.2.0"
+version="0.3.0"
 displayName="Eldmark"
 description="Fantasy world: eroded terrain, rivers, forests."
 

@@ -1,0 +1,42 @@
+{
+  "textures": {
+    "particle": "eldmark:block/wall_ivy",
+    "p": "eldmark:block/wall_ivy"
+  },
+  "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        14.8
+      ],
+      "to": [
+        16,
+        16,
+        15.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#p"
+        },
+        "south": {
+          "uv": [
+            16,
+            0,
+            0,
+            16
+          ],
+          "texture": "#p"
+        }
+      }
+    }
+  ]
+}

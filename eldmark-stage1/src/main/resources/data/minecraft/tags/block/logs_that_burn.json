@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "eldmark:blossom_log",
+    "eldmark:blossom_wood",
+    "eldmark:goldwood_log",
+    "eldmark:goldwood_wood"
+  ]
+}

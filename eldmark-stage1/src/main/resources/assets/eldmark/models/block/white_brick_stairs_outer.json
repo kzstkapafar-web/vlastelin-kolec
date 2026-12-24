@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "bottom": "eldmark:block/white_bricks",
+    "top": "eldmark:block/white_bricks",
+    "side": "eldmark:block/white_bricks"
+  }
+}

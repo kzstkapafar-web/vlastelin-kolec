@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "eldmark:white_stone_slab",
+    "eldmark:white_brick_slab",
+    "eldmark:mossy_white_brick_slab",
+    "eldmark:warm_brick_slab",
+    "eldmark:mossy_warm_brick_slab",
+    "eldmark:ancient_brick_slab",
+    "eldmark:mossy_ancient_brick_slab",
+    "eldmark:crag_stone_slab",
+    "eldmark:mossy_crag_stone_slab",
+    "eldmark:lichen_stone_slab",
+    "eldmark:river_pebbles_slab",
+    "eldmark:red_tile_slab",
+    "eldmark:blue_tile_slab"
+  ]
+}

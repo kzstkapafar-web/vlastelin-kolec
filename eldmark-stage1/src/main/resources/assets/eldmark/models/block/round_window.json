@@ -1,0 +1,42 @@
+{
+  "textures": {
+    "particle": "eldmark:block/round_window",
+    "p": "eldmark:block/round_window"
+  },
+  "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
+  "elements": [
+    {
+      "from": [
+        -8,
+        -8,
+        15
+      ],
+      "to": [
+        24,
+        24,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#p"
+        },
+        "south": {
+          "uv": [
+            16,
+            0,
+            0,
+            16
+          ],
+          "texture": "#p"
+        }
+      }
+    }
+  ]
+}

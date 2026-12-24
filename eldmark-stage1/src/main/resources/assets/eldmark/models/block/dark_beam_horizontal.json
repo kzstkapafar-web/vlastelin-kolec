@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column_horizontal",
+  "textures": {
+    "side": "eldmark:block/dark_beam",
+    "end": "eldmark:block/dark_beam_top"
+  }
+}

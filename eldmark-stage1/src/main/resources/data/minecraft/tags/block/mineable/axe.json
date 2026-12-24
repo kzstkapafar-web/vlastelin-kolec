@@ -1,0 +1,22 @@
+{
+  "replace": false,
+  "values": [
+    "eldmark:timbered_plaster",
+    "eldmark:dark_beam",
+    "eldmark:blossom_log",
+    "eldmark:blossom_wood",
+    "eldmark:blossom_planks",
+    "eldmark:blossom_stairs",
+    "eldmark:blossom_slab",
+    "eldmark:blossom_fence",
+    "eldmark:goldwood_log",
+    "eldmark:goldwood_wood",
+    "eldmark:goldwood_planks",
+    "eldmark:goldwood_stairs",
+    "eldmark:goldwood_slab",
+    "eldmark:goldwood_fence",
+    "eldmark:red_banner",
+    "eldmark:round_door",
+    "eldmark:round_window"
+  ]
+}

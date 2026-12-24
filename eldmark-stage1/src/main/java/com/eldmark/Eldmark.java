@@ -1,5 +1,6 @@
 package com.eldmark;
 
+import com.eldmark.registry.ModBlocks;
 import com.eldmark.world.FinishFeature;
 import com.eldmark.world.GeoDensity;
 import com.mojang.serialization.MapCodec;
@@ -27,5 +28,6 @@ public final class Eldmark {
         var bus = context.getModBusGroup();
         DENSITY.register(bus);
         FEATURES.register(bus);
+        ModBlocks.register(bus);
     }
 }

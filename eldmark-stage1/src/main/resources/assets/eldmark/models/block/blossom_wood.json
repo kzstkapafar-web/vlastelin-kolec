@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "eldmark:block/blossom_log",
+    "end": "eldmark:block/blossom_log"
+  }
+}

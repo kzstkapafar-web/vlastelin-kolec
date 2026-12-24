@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "eldmark:block/warm_bricks",
+    "top": "eldmark:block/warm_bricks",
+    "side": "eldmark:block/warm_bricks"
+  }
+}

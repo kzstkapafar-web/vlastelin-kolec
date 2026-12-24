@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    "eldmark:white_stone_stairs",
+    "eldmark:white_brick_stairs",
+    "eldmark:mossy_white_brick_stairs",
+    "eldmark:warm_brick_stairs",
+    "eldmark:mossy_warm_brick_stairs",
+    "eldmark:ancient_brick_stairs",
+    "eldmark:mossy_ancient_brick_stairs",
+    "eldmark:crag_stone_stairs",
+    "eldmark:mossy_crag_stone_stairs",
+    "eldmark:lichen_stone_stairs",
+    "eldmark:red_tile_stairs",
+    "eldmark:blue_tile_stairs"
+  ]
+}

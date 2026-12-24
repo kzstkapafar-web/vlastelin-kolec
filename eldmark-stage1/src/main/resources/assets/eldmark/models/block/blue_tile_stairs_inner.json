@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/inner_stairs",
+  "textures": {
+    "bottom": "eldmark:block/blue_tiles",
+    "top": "eldmark:block/blue_tiles",
+    "side": "eldmark:block/blue_tiles"
+  }
+}

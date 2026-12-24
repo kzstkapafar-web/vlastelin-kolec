@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "eldmark:block/red_banner"
+    },
+    "facing=east": {
+      "model": "eldmark:block/red_banner",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "eldmark:block/red_banner",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "eldmark:block/red_banner",
+      "y": 270
+    }
+  }
+}

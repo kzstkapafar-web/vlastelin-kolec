@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "eldmark:block/round_window"
+    },
+    "facing=east": {
+      "model": "eldmark:block/round_window",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "eldmark:block/round_window",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "eldmark:block/round_window",
+      "y": 270
+    }
+  }
+}

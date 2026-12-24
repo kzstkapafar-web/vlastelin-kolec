@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "eldmark:block/white_brick_slab"
+    },
+    "type=top": {
+      "model": "eldmark:block/white_brick_slab_top"
+    },
+    "type=double": {
+      "model": "eldmark:block/white_bricks"
+    }
+  }
+}

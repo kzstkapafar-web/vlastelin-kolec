@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "eldmark:block/blossom_slab"
+    },
+    "type=top": {
+      "model": "eldmark:block/blossom_slab_top"
+    },
+    "type=double": {
+      "model": "eldmark:block/blossom_planks"
+    }
+  }
+}

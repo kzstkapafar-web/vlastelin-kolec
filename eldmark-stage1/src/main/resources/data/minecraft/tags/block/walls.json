@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "eldmark:white_stone_wall",
+    "eldmark:white_brick_wall",
+    "eldmark:mossy_white_brick_wall",
+    "eldmark:warm_brick_wall",
+    "eldmark:mossy_warm_brick_wall",
+    "eldmark:ancient_brick_wall",
+    "eldmark:mossy_ancient_brick_wall",
+    "eldmark:lichen_stone_wall"
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "eldmark:block/boulder"
+      },
+      {
+        "model": "eldmark:block/boulder",
+        "y": 90
+      },
+      {
+        "model": "eldmark:block/boulder",
+        "y": 180
+      },
+      {
+        "model": "eldmark:block/boulder",
+        "y": 270
+      },
+      {
+        "model": "eldmark:block/boulder_1"
+      },
+      {
+        "model": "eldmark:block/boulder_1",
+        "y": 90
+      },
+      {
+        "model": "eldmark:block/boulder_1",
+        "y": 180
+      },
+      {
+        "model": "eldmark:block/boulder_1",
+        "y": 270
+      },
+      {
+        "model": "eldmark:block/boulder_2"
+      },
+      {
+        "model": "eldmark:block/boulder_2",
+        "y": 90
+      },
+      {
+        "model": "eldmark:block/boulder_2",
+        "y": 180
+      },
+      {
+        "model": "eldmark:block/boulder_2",
+        "y": 270
+      }
+    ]
+  }
+}

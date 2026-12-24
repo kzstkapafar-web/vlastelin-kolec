@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "eldmark:block/mossy_ancient_bricks_1"
+  }
+}
